@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { isSafeUrl } from '@/lib/ssrf';
 
 /**
  * GET /api/proxy-image?url=...
@@ -15,22 +16,13 @@ export async function GET(request: NextRequest) {
     }
 
     try {
-        // Basic URL validation
-        let parsedUrl: URL;
-        try {
-            parsedUrl = new URL(url);
-        } catch {
+        // SSRF Protection: Validate URL and check for internal IPs
+        const isSafe = await isSafeUrl(url);
+        if (!isSafe) {
+            console.warn(`[proxy-image] Blocked potentially unsafe URL: ${url}`);
             return NextResponse.json(
-                { error: 'Invalid URL format' },
-                { status: 400 }
-            );
-        }
-
-        // Only allow http/https protocols
-        if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
-            return NextResponse.json(
-                { error: 'Only HTTP/HTTPS URLs allowed' },
-                { status: 400 }
+                { error: 'Invalid or unsafe URL' },
+                { status: 403 }
             );
         }
 
